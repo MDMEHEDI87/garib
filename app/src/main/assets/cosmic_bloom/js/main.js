@@ -49,9 +49,9 @@ class CosmicBloomApp {
   _computeParticleBudget() {
     const cores = navigator.hardwareConcurrency || 4;
     const area = window.innerWidth * window.innerHeight;
-    if (cores >= 8 && area > 260000) return 5200;
-    if (cores >= 6) return 4400;
-    return 3600;
+    if (cores >= 8 && area > 260000) return 10500;
+    if (cores >= 6) return 8800;
+    return 7200;
   }
 
   async _init() {
@@ -63,8 +63,10 @@ class CosmicBloomApp {
     // Load fixed portrait asset directly (for GitHub Pages and Android bundle)
     const candidateUrls = [
       './assets/girl-photo.jpg',
+      './assets/girl-photo.JPG',
       './assets/girl-photo.jpeg',
       './assets/girl-photo.png',
+      './girl-photo.jpg',
     ];
     for (const url of candidateUrls) {
       try {
@@ -72,7 +74,7 @@ class CosmicBloomApp {
         this._applyLoadedPortrait();
         break;
       } catch (_) {
-        // Try next candidate extension
+        // Try next candidate path
       }
     }
 

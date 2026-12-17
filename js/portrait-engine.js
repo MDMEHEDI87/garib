@@ -1,7 +1,8 @@
 /**
  * PortraitEngine — High-resolution adaptive image-to-particle sampler.
  * Preserves aspect ratio, isolates foreground portraits from flat studio/wall backgrounds,
- * lifts dark fabric folds for deep-space legibility, and prioritizes eyes/skin/edges.
+ * lifts dark fabric folds for deep-space legibility, and uses pinpoint particle density
+ * so eyes, skin, and facial features remain razor-sharp.
  */
 export class PortraitEngine {
   constructor() {
@@ -14,7 +15,9 @@ export class PortraitEngine {
   loadFromUrl(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => {
         if (img.naturalWidth === 0 || img.naturalHeight === 0) {
           reject(new Error('Invalid portrait image dimensions'));
@@ -30,24 +33,20 @@ export class PortraitEngine {
     });
   }
 
-  /**
-   * Samples the loaded photograph into aspect-preserved viewport particle targets.
-   */
   generateTargets(targetCount, viewWidth, viewHeight) {
     if (!this.image || viewWidth <= 0 || viewHeight <= 0) {
       this.targets = [];
       return this.targets;
     }
 
-    // Offscreen analysis resolution (~240px on long side for fast, sharp Sobel & sampling)
-    const maxSampleDim = 250;
+    const maxSampleDim = 320;
     let sw, sh;
     if (this.aspectRatio >= 1) {
       sw = maxSampleDim;
-      sh = Math.max(64, Math.round(maxSampleDim / this.aspectRatio));
+      sh = Math.max(80, Math.round(maxSampleDim / this.aspectRatio));
     } else {
       sh = maxSampleDim;
-      sw = Math.max(64, Math.round(maxSampleDim * this.aspectRatio));
+      sw = Math.max(80, Math.round(maxSampleDim * this.aspectRatio));
     }
 
     const canvas = document.createElement('canvas');
@@ -68,9 +67,8 @@ export class PortraitEngine {
       const b = imgData[p + 2];
       luma[i] = 0.299 * r + 0.587 * g + 0.114 * b;
 
-      // Skin chromaticity heuristic (warm natural tones)
-      const isWarm = r > 68 && r > g && g >= b * 0.92 && (r - b) > 14 && (r - g) < 90;
-      skin[i] = isWarm ? Math.min(1, (r - b) / 55) : 0;
+      const isWarm = r > 66 && r > g && g >= b * 0.92 && (r - b) > 13 && (r - g) < 92;
+      skin[i] = isWarm ? Math.min(1, (r - b) / 52) : 0;
     }
 
     // Border background color profiling (top, left, right strips)
@@ -100,10 +98,8 @@ export class PortraitEngine {
       bgVar += Math.sqrt(dr * dr + dg * dg + db * db);
     }
     const bgSpread = bgVar / Math.max(1, bgN);
-    // High confidence when background is relatively uniform (e.g. studio wall)
-    const uniformBgStrength = bgSpread < 45 ? Math.min(1, (48 - bgSpread) / 28) : 0.18;
+    const uniformBgStrength = bgSpread < 46 ? Math.min(1, (49 - bgSpread) / 28) : 0.18;
 
-    // Compute Sobel edge magnitude & importance weight map
     const weights = new Float32Array(totalPx);
     const edges = new Float32Array(totalPx);
     const subjectScore = new Float32Array(totalPx);
@@ -126,7 +122,7 @@ export class PortraitEngine {
 
         const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
         const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
-        const edgeMag = Math.min(1, Math.sqrt(gx * gx + gy * gy) / 360);
+        const edgeMag = Math.min(1, Math.sqrt(gx * gx + gy * gy) / 340);
         edges[idx] = edgeMag;
 
         const p = idx * 4;
@@ -134,43 +130,37 @@ export class PortraitEngine {
         const g = imgData[p + 1];
         const b = imgData[p + 2];
 
-        // Distance from detected border background color
         const dr = r - bgR;
         const dg = g - bgG;
         const db = b - bgB;
         const bgDist = Math.sqrt(dr * dr + dg * dg + db * db);
 
-        // Centered elliptical portrait framing bias
-        const ex = (nx - 0.5) / 0.44;
-        const ey = (ny - 0.48) / 0.46;
+        const ex = (nx - 0.5) / 0.45;
+        const ey = (ny - 0.48) / 0.47;
         const ellipDist = Math.sqrt(ex * ex + ey * ey);
         const centerFocus = Math.max(0, 1 - Math.max(0, ellipDist - 0.45) * 1.15);
 
-        // Subject likelihood: distinct from border background OR high edge/skin OR center focus
         const bgMatch = bgDist < 34 ? (1 - bgDist / 34) : 0;
         const fgMask = Math.max(
-          0.03,
+          0.025,
           1 - bgMatch * uniformBgStrength * (1 - Math.min(1, edgeMag * 2.5 + skin[idx]))
         );
 
-        // Suppress very outer corners gently for organic cosmic silhouette
-        const edgeFade = Math.max(0.05, Math.min(1, 1.25 - ellipDist * 0.42));
+        const edgeFade = Math.max(0.04, Math.min(1, 1.25 - ellipDist * 0.40));
         const subj = fgMask * edgeFade;
         subjectScore[idx] = subj;
 
-        // Detail boost: facial region (upper-mid center), skin, eyes/contrast edges, specular highlights
-        const faceZoneX = (nx - 0.54) / 0.30;
-        const faceZoneY = (ny - 0.40) / 0.28;
-        const faceZone = Math.exp(-(faceZoneX * faceZoneX + faceZoneY * faceZoneY) * 1.1);
-        const brightHighlight = luma[idx] > 185 ? 0.55 : 0;
+        const faceZoneX = (nx - 0.54) / 0.32;
+        const faceZoneY = (ny - 0.40) / 0.30;
+        const faceZone = Math.exp(-(faceZoneX * faceZoneX + faceZoneY * faceZoneY) * 1.05);
+        const brightHighlight = luma[idx] > 185 ? 0.65 : 0;
 
-        // Combine importance: keep dark subject interior + boost edges & facial features
         const w =
           subj *
-          (0.28 +
-            edgeMag * 2.15 +
-            skin[idx] * 1.45 +
-            faceZone * (0.45 + edgeMag * 1.65) +
+          (0.24 +
+            edgeMag * 2.45 +
+            skin[idx] * 1.75 +
+            faceZone * (0.55 + edgeMag * 1.95) +
             brightHighlight * (0.35 + centerFocus * 0.65));
 
         weights[idx] = w;
@@ -178,9 +168,8 @@ export class PortraitEngine {
       }
     }
 
-    // Build CDF for fast weighted importance sampling + stratified grid guarantee
     const targets = [];
-    const maxW = viewWidth * 0.82;
+    const maxW = viewWidth * 0.84;
     const maxH = viewHeight * 0.72;
     let drawW, drawH;
     if (maxW / maxH > this.aspectRatio) {
@@ -193,16 +182,16 @@ export class PortraitEngine {
     const offsetX = (viewWidth - drawW) * 0.5;
     const offsetY = (viewHeight - drawH) * 0.46;
 
-    // Pass 1: Stratified coverage across subject silhouette (prevents holes)
-    const gridCount = Math.floor(targetCount * 0.42);
-    const step = Math.max(1.2, Math.sqrt((sw * sh) / gridCount));
+    // Pass 1: Stratified coverage across subject silhouette (32%)
+    const gridCount = Math.floor(targetCount * 0.32);
+    const step = Math.max(1.1, Math.sqrt((sw * sh) / gridCount));
     for (let gy = 1; gy < sh - 1; gy += step) {
       for (let gx = 1; gx < sw - 1; gx += step) {
         if (targets.length >= gridCount) break;
-        const ix = Math.min(sw - 2, Math.max(1, (gx + (Math.random() - 0.5) * step * 0.7) | 0));
-        const iy = Math.min(sh - 2, Math.max(1, (gy + (Math.random() - 0.5) * step * 0.7) | 0));
+        const ix = Math.min(sw - 2, Math.max(1, (gx + (Math.random() - 0.5) * step * 0.65) | 0));
+        const iy = Math.min(sh - 2, Math.max(1, (gy + (Math.random() - 0.5) * step * 0.65) | 0));
         const idx = iy * sw + ix;
-        if (subjectScore[idx] < 0.28) continue;
+        if (subjectScore[idx] < 0.26) continue;
 
         targets.push(this._makeTarget(
           ix, iy, sw, sh, idx, imgData, luma, edges, skin, subjectScore,
@@ -211,7 +200,7 @@ export class PortraitEngine {
       }
     }
 
-    // Pass 2: Importance CDF sampling for eyes, facial features, rhinestones, and sharp edges
+    // Pass 2: Dense importance sampling for facial features, eyes, and contours (68%)
     const cdf = new Float32Array(totalPx);
     let acc = 0;
     const safeSum = weightSum > 0 ? weightSum : 1;
@@ -254,26 +243,25 @@ export class PortraitEngine {
     const edge = edges[idx];
     const isSkin = skin[idx];
 
-    // Lift dark fabric contours (e.g. black hijab folds) so silhouette & drapery stay luminous on #03050A
+    // Lift dark fabric contours slightly so black hijab/clothing folds stay sculptural on #03050A
     if (lum < 48 && subjectScore[idx] > 0.35) {
       const lift = (48 - lum) / 48;
-      const foldRim = edge * 55;
+      const foldRim = edge * 58;
       r = Math.min(255, r + lift * 22 + foldRim * 0.45);
       g = Math.min(255, g + lift * 28 + foldRim * 0.65);
       b = Math.min(255, b + lift * 48 + foldRim * 0.95);
     }
 
     const detail = Math.min(1, edge * 1.45 + isSkin * 0.55);
-    // Smaller crisp dots on facial details/eyes/rhinestones; medium dots on hair/fabric
-    const size = detail > 0.45
-      ? 0.92 + Math.random() * 0.42
-      : 1.28 + Math.random() * 0.85;
+    // Fine pinpoint dots for high-resolution facial recognition
+    const size = detail > 0.42
+      ? 0.52 + Math.random() * 0.30
+      : 0.72 + Math.random() * 0.46;
 
-    const alpha = Math.min(0.98, 0.56 + detail * 0.36 + (lum / 255) * 0.22);
+    const alpha = Math.min(0.98, 0.58 + detail * 0.34 + (lum / 255) * 0.20);
 
-    // Sub-pixel jitter prevents visible grid artifacts
-    const jx = (ix + (Math.random() - 0.5) * 0.85) / sw;
-    const jy = (iy + (Math.random() - 0.5) * 0.85) / sh;
+    const jx = (ix + (Math.random() - 0.5) * 0.75) / sw;
+    const jy = (iy + (Math.random() - 0.5) * 0.75) / sh;
 
     return {
       x: offsetX + jx * drawW,

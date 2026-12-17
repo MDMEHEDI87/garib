@@ -1,7 +1,6 @@
 /**
- * ParticleEngine — Unified Typed-Array Particle Simulation & Renderer.
- * All 3 cosmic states (Galaxy, Portrait, Shockwave Dispersion) share the exact same
- * particle buffer so transformations are seamless and organic at up to 60 FPS.
+ * ParticleEngine — Unified Typed-Array Particle Simulation & High-Speed Renderer.
+ * Renders up to 10,500 fine pinpoint stardust particles smoothly at 60 FPS on mobile.
  */
 export class ParticleEngine {
   constructor(count) {
@@ -20,7 +19,6 @@ export class ParticleEngine {
       g: new Float32Array(count),
       b: new Float32Array(count),
 
-      // Portrait target attributes
       px: new Float32Array(count),
       py: new Float32Array(count),
       pSize: new Float32Array(count),
@@ -31,7 +29,6 @@ export class ParticleEngine {
       pDetail: new Float32Array(count),
       hasPortraitTarget: new Uint8Array(count),
 
-      // Galaxy orbital attributes
       gArm: new Uint8Array(count),
       gRadius: new Float32Array(count),
       gAngle: new Float32Array(count),
@@ -39,7 +36,6 @@ export class ParticleEngine {
       gLayer: new Uint8Array(count),
       gZ: new Float32Array(count),
 
-      // Organic motion & shockwave
       noiseSeed: new Float32Array(count),
       waveOffset: new Float32Array(count),
       shockTriggered: new Uint8Array(count),
@@ -86,8 +82,8 @@ export class ParticleEngine {
 
     const totalTargets = targets.length;
     for (let i = 0; i < this.count; i++) {
-      // Reserve ~8% of particles as subtle orbiting cosmic halo around the portrait
-      if (i % 13 === 0) {
+      // Reserve ~7% of particles as subtle orbiting cosmic halo around the portrait
+      if (i % 15 === 0) {
         hasPortraitTarget[i] = 0;
         pDetail[i] = 0;
         continue;
@@ -157,7 +153,6 @@ export class ParticleEngine {
       let ax = 0;
       let ay = 0;
 
-      // 1. Galactic orbital attraction (Phases 01, 02, 03, 04, 08, 09 + halo particles)
       const isHalo = hasPortraitTarget[i] === 0;
       const localGalaxyW = isHalo ? Math.max(galaxyWeight, 0.35) : galaxyWeight;
       if (localGalaxyW > 0.001) {
@@ -173,49 +168,43 @@ export class ParticleEngine {
         );
         const gx = this._galaxyTarget[0];
         const gy = this._galaxyTarget[1];
-        const springK = isHalo ? 3.2 : (6.5 + (1 - gRadius[i]) * 3.0) * localGalaxyW;
+        const springK = isHalo ? 3.2 : (6.8 + (1 - gRadius[i]) * 3.2) * localGalaxyW;
         ax += (gx - curX) * springK;
         ay += (gy - curY) * springK;
       }
 
-      // 2. Gravitational collapse vortex swirl (Phase 04)
       if (vortexWeight > 0.001 && !isHalo) {
         const invD = 1 / distC;
         const nx = dxC * invD;
         const ny = dyC * invD;
-        // Tangential swirl + inward gravitational pull
-        const swirl = (110 + distC * 0.45) * vortexWeight;
-        const inward = (165 + distC * 0.55) * vortexWeight;
+        const swirl = (115 + distC * 0.45) * vortexWeight;
+        const inward = (175 + distC * 0.58) * vortexWeight;
         ax += -ny * swirl - nx * inward;
         ay += nx * swirl - ny * inward;
       }
 
-      // 3. Portrait spring dynamics (Phases 05 & 06)
       if (portraitWeight > 0.001 && !isHalo) {
         const tx = px[i];
         const ty = py[i];
-        const detailBoost = 1.0 + pDetail[i] * 0.65;
-        const kPortrait = (14.0 + portraitClarity * 16.0) * portraitWeight * detailBoost;
+        const detailBoost = 1.0 + pDetail[i] * 0.7;
+        const kPortrait = (15.5 + portraitClarity * 18.0) * portraitWeight * detailBoost;
         ax += (tx - curX) * kPortrait;
         ay += (ty - curY) * kPortrait;
       }
 
-      // 4. Shockwave trigger & outward radial explosion (Phase 07 & early 08)
       if (shockwaveActive && shockTriggered[i] === 0 && distC <= shockwaveRadius) {
         shockTriggered[i] = 1;
         const invD = 1 / distC;
         const nx = dxC * invD;
         const ny = dyC * invD;
-        const speed = (150 + Math.random() * 240) * shockwaveStrength * (0.7 + gRadius[i] * 0.5);
-        // Outward radial + slight spiral tangent
-        const tangent = (Math.random() - 0.15) * 95;
+        const speed = (145 + Math.random() * 230) * shockwaveStrength * (0.7 + gRadius[i] * 0.5);
+        const tangent = (Math.random() - 0.15) * 90;
         burstDirX[i] = nx * speed - ny * tangent;
         burstDirY[i] = ny * speed + nx * tangent;
         vx[i] = burstDirX[i];
         vy[i] = burstDirY[i];
       }
 
-      // During dispersion (Phase 08), curve outward-flying particles into orbital streams
       if (dispersionSwirl > 0.001) {
         const invD = 1 / distC;
         const nx = dxC * invD;
@@ -224,16 +213,14 @@ export class ParticleEngine {
         ay += (nx * 145 - ny * 45) * dispersionSwirl;
       }
 
-      // 5. Controlled trigonometric flow noise (subtle cosmic life, zero jitter on eyes)
-      const nScale = isHalo ? 1.3 : (1.0 - portraitClarity * 0.88);
+      const nScale = isHalo ? 1.25 : (1.0 - portraitClarity * 0.92);
       if (turbulenceAmp > 0.001 && nScale > 0.02) {
         const seed = noiseSeed[i];
         const t = elapsedTime * 0.9 + seed;
-        ax += Math.sin(curY * 0.014 + t) * turbulenceAmp * nScale;
-        ay += Math.cos(curX * 0.014 - t * 0.85) * turbulenceAmp * nScale;
+        ax += Math.sin(curY * 0.015 + t) * turbulenceAmp * nScale;
+        ay += Math.cos(curX * 0.015 - t * 0.85) * turbulenceAmp * nScale;
       }
 
-      // 6. Interactive touch attraction & swirl ripple
       if (touchActive) {
         const tdx = touchX - curX;
         const tdy = touchY - curY;
@@ -249,7 +236,6 @@ export class ParticleEngine {
         }
       }
 
-      // 7. Touch ripple impulses
       if (touchState.ripples.length > 0) {
         for (let ri = 0; ri < touchState.ripples.length; ri++) {
           const rp = touchState.ripples[ri];
@@ -258,16 +244,15 @@ export class ParticleEngine {
           const rd = Math.sqrt(rdx * rdx + rdy * rdy) + 0.001;
           const band = Math.abs(rd - rp.radius);
           if (band < 36) {
-            const push = (1 - band / 36) * (1 - rp.progress) * 260;
+            const push = (1 - band / 36) * (1 - rp.progress) * 250;
             ax += (rdx / rd) * push;
             ay += (rdy / rd) * push;
           }
         }
       }
 
-      // Velocity integration with phase-adaptive damping (higher damping for crisp portrait settle)
       const damping = portraitWeight > 0.4
-        ? (isHalo ? 0.92 : 0.80 - portraitClarity * 0.08)
+        ? (isHalo ? 0.92 : 0.78 - portraitClarity * 0.08)
         : (shockwaveActive ? 0.965 : 0.90);
 
       vx[i] = (vx[i] + ax * clampedDt) * Math.pow(damping, clampedDt * 60);
@@ -276,23 +261,20 @@ export class ParticleEngine {
       x[i] = curX + vx[i] * clampedDt;
       y[i] = curY + vy[i] * clampedDt;
 
-      // Subtle shimmer during bloom
       const twinkle = 0.88 + 0.12 * Math.sin(elapsedTime * 2.6 + noiseSeed[i]);
 
-      // Size & Alpha interpolation
       if (!isHalo && portraitColorMix > 0.001) {
-        const gSz = baseSize[i] * (gLayer[i] === 0 ? 1.15 : 1.0);
+        const gSz = baseSize[i] * (gLayer[i] === 0 ? 1.1 : 1.0);
         size[i] = gSz + (pSize[i] - gSz) * portraitColorMix;
-        const gAlp = (gLayer[i] === 2 ? 0.48 : 0.82) * globalVisibility * twinkle;
+        const gAlp = (gLayer[i] === 2 ? 0.44 : 0.80) * globalVisibility * twinkle;
         const pAlp = pAlpha[i] * globalVisibility * (0.94 + 0.06 * twinkle);
         alpha[i] = gAlp + (pAlp - gAlp) * portraitColorMix;
       } else {
         size[i] = baseSize[i];
-        const haloFade = isHalo && portraitColorMix > 0.3 ? 0.42 : 1.0;
-        alpha[i] = (gLayer[i] === 2 ? 0.50 : 0.84) * globalVisibility * twinkle * haloFade;
+        const haloFade = isHalo && portraitColorMix > 0.3 ? 0.38 : 1.0;
+        alpha[i] = (gLayer[i] === 2 ? 0.46 : 0.82) * globalVisibility * twinkle * haloFade;
       }
 
-      // Color interpolation: traveling cosmic wave -> photographic portrait RGB
       const radialNorm = gLayer[i] === 0 ? gRadius[i] * 0.5 : gRadius[i];
       paletteEngine.sampleParticleColor(radialNorm, gAngle[i], waveOffset[i], this._paletteRgb);
 
@@ -309,10 +291,6 @@ export class ParticleEngine {
     }
   }
 
-  /**
-   * Renders particles cleanly on the main sharp layer and contributes luminous core/glow
-   * energy to the bloom canvas without blurring facial details.
-   */
   render(ctx, bloomCtx, bloomScale, width, height, state) {
     const {
       x, y, prevX, prevY, size, alpha, r, g, b, pDetail, hasPortraitTarget, gLayer,
@@ -321,9 +299,8 @@ export class ParticleEngine {
     const trailIntensity = state.trailIntensity;
     const portraitClarity = state.portraitClarity;
 
-    // 1. Crisp primary particle pass (normal + subtle lighter additive blend for luminous stars)
     ctx.save();
-    ctx.globalCompositeOperation = portraitClarity > 0.55 ? 'source-over' : 'lighter';
+    ctx.globalCompositeOperation = portraitClarity > 0.50 ? 'source-over' : 'lighter';
 
     for (let i = 0; i < this.count; i++) {
       const a = alpha[i];
@@ -331,53 +308,54 @@ export class ParticleEngine {
 
       const px = x[i];
       const py = y[i];
-      if (px < -16 || px > width + 16 || py < -16 || py > height + 16) continue;
+      if (px < -12 || px > width + 12 || py < -12 || py > height + 12) continue;
 
       const rr = r[i] | 0;
       const gg = g[i] | 0;
       const bb = b[i] | 0;
       const sz = size[i];
 
-      // Motion trails during galaxy rotation, vortex collapse, and shockwave explosion
-      if (trailIntensity > 0.05) {
+      if (trailIntensity > 0.06 && (i & 1) === 0) {
         const dx = px - prevX[i];
         const dy = py - prevY[i];
         const speedSq = dx * dx + dy * dy;
-        if (speedSq > 1.8) {
-          ctx.strokeStyle = `rgba(${rr},${gg},${bb},${(a * 0.42 * trailIntensity).toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.7, sz * 0.72);
+        if (speedSq > 2.2) {
+          ctx.strokeStyle = `rgba(${rr},${gg},${bb},${(a * 0.36 * trailIntensity).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.5, sz * 0.72);
           ctx.beginPath();
-          ctx.moveTo(px - dx * (1.8 + trailIntensity * 2.1), py - dy * (1.8 + trailIntensity * 2.1));
+          ctx.moveTo(px - dx * (1.5 + trailIntensity * 1.8), py - dy * (1.5 + trailIntensity * 1.8));
           ctx.lineTo(px, py);
           ctx.stroke();
         }
       }
 
       ctx.fillStyle = `rgba(${rr},${gg},${bb},${a.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(px, py, sz, 0, Math.PI * 2);
-      ctx.fill();
+      if (sz <= 1.05) {
+        // Ultra-fast pinpoint stardust rendering
+        const d = sz * 2;
+        ctx.fillRect(px - sz, py - sz, d, d);
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
 
-    // 2. Selective bloom energy pass (reduced during Portrait Bloom so face remains sharp)
     if (bloomCtx) {
-      const bloomKeep = 1.0 - portraitClarity * 0.62;
+      const bloomKeep = 1.0 - portraitClarity * 0.72;
       bloomCtx.save();
       bloomCtx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.count; i += 2) {
-        // Skip delicate eye/facial detail dots from heavy bloom so features stay sharp
-        if (hasPortraitTarget[i] === 1 && pDetail[i] > 0.65 && portraitClarity > 0.4) continue;
-        const a = alpha[i] * bloomKeep * (gLayer[i] === 0 ? 0.55 : 0.30);
+      for (let i = 0; i < this.count; i += 3) {
+        if (hasPortraitTarget[i] === 1 && pDetail[i] > 0.55 && portraitClarity > 0.35) continue;
+        const a = alpha[i] * bloomKeep * (gLayer[i] === 0 ? 0.45 : 0.24);
         if (a < 0.02) continue;
 
         const bx = x[i] * bloomScale;
         const by = y[i] * bloomScale;
-        const bSize = Math.max(1.2, size[i] * bloomScale * 2.2);
+        const bSize = Math.max(0.7, size[i] * bloomScale * 1.65);
         bloomCtx.fillStyle = `rgba(${r[i] | 0},${g[i] | 0},${b[i] | 0},${a.toFixed(3)})`;
-        bloomCtx.beginPath();
-        bloomCtx.arc(bx, by, bSize, 0, Math.PI * 2);
-        bloomCtx.fill();
+        bloomCtx.fillRect(bx - bSize, by - bSize, bSize * 2, bSize * 2);
       }
       bloomCtx.restore();
     }

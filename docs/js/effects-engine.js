@@ -1,6 +1,6 @@
 /**
- * EffectsEngine — Background Nebula, Parallax Starfield, Bokeh Dustfield,
- * Half-Res Bloom Compositor, Shockwave Rings, Touch Ripples, and Vignette.
+ * EffectsEngine — Background Nebula, Parallax Starfield, Subtle Bokeh Dustfield,
+ * Crisp Half-Res Bloom Compositor, Shockwave Rings, Touch Ripples, and Vignette.
  */
 export class EffectsEngine {
   constructor() {
@@ -8,7 +8,7 @@ export class EffectsEngine {
     this.dust = [];
     this.bloomCanvas = document.createElement('canvas');
     this.bloomCtx = this.bloomCanvas.getContext('2d');
-    this.bloomScale = 0.34;
+    this.bloomScale = 0.28;
     this.width = 0;
     this.height = 0;
   }
@@ -23,7 +23,7 @@ export class EffectsEngine {
 
   _initBackgroundFields(width, height) {
     this.stars = [];
-    const starCount = 220;
+    const starCount = 240;
     for (let i = 0; i < starCount; i++) {
       const depth = 0.25 + Math.random() * 0.75;
       const tintPick = Math.random();
@@ -35,8 +35,8 @@ export class EffectsEngine {
       this.stars.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        size: (0.45 + Math.random() * 1.15) * (0.6 + depth * 0.5),
-        alpha: 0.18 + Math.random() * 0.68,
+        size: (0.35 + Math.random() * 0.72) * (0.6 + depth * 0.45),
+        alpha: 0.16 + Math.random() * 0.64,
         depth,
         twinkleSpeed: 0.8 + Math.random() * 2.4,
         twinklePhase: Math.random() * Math.PI * 2,
@@ -45,15 +45,15 @@ export class EffectsEngine {
     }
 
     this.dust = [];
-    const dustCount = 42;
+    const dustCount = 34;
     for (let i = 0; i < dustCount; i++) {
       this.dust.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        radius: 6 + Math.random() * 18,
-        vx: (Math.random() - 0.5) * 8,
-        vy: (Math.random() - 0.5) * 8 - 2,
-        alpha: 0.025 + Math.random() * 0.055,
+        radius: 3 + Math.random() * 7,
+        vx: (Math.random() - 0.5) * 7,
+        vy: (Math.random() - 0.5) * 7 - 1.5,
+        alpha: 0.02 + Math.random() * 0.045,
         phase: Math.random() * Math.PI * 2,
       });
     }
@@ -72,17 +72,15 @@ export class EffectsEngine {
     const vis = Math.max(0.18, state.globalVisibility);
     const pal = paletteEngine.getActiveNebulaColors();
 
-    // 1. Deep Cosmos Void
     ctx.fillStyle = '#03050A';
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Soft Procedural Nebula Clouds
     const cx = w * 0.5 + state.cameraOffsetX * 0.35;
     const cy = h * 0.47 + state.cameraOffsetY * 0.35;
     const nebR = Math.max(w, h) * 0.68;
 
     ctx.save();
-    ctx.globalAlpha = 0.62 * vis;
+    ctx.globalAlpha = 0.58 * vis;
     const gA = ctx.createRadialGradient(
       cx - w * 0.14 + Math.sin(t * 0.12) * 18,
       cy - h * 0.10 + Math.cos(t * 0.10) * 14,
@@ -97,21 +95,19 @@ export class EffectsEngine {
     ctx.fillStyle = gA;
     ctx.fillRect(0, 0, w, h);
 
-    // Galactic core / portrait atmospheric halo glow
     if (state.coreGlow > 0.02) {
-      const coreR = Math.min(w, h) * (0.28 + state.coreGlow * 0.16);
+      const coreR = Math.min(w, h) * (0.26 + state.coreGlow * 0.15);
       const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
       const c = pal.core;
       const inn = pal.inner;
-      coreGrad.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${(state.coreGlow * 0.32).toFixed(3)})`);
-      coreGrad.addColorStop(0.35, `rgba(${inn[0]},${inn[1]},${inn[2]},${(state.coreGlow * 0.14).toFixed(3)})`);
+      coreGrad.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${(state.coreGlow * 0.30).toFixed(3)})`);
+      coreGrad.addColorStop(0.35, `rgba(${inn[0]},${inn[1]},${inn[2]},${(state.coreGlow * 0.12).toFixed(3)})`);
       coreGrad.addColorStop(1, 'rgba(3, 5, 10, 0)');
       ctx.fillStyle = coreGrad;
       ctx.fillRect(0, 0, w, h);
     }
     ctx.restore();
 
-    // 3. Distant Twinkling Starfield with Subtle Parallax
     const pxShift = (touchState.active ? (touchState.x - w * 0.5) * 0.025 : 0) + state.cameraOffsetX * 0.4;
     const pyShift = (touchState.active ? (touchState.y - h * 0.5) * 0.025 : 0) + state.cameraOffsetY * 0.4;
 
@@ -123,12 +119,9 @@ export class EffectsEngine {
       const a = s.alpha * tw * Math.min(1, state.globalVisibility * 1.4 + 0.15);
       if (a < 0.02) continue;
       ctx.fillStyle = `rgba(${s.color},${a.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(sx - s.size, sy - s.size, s.size * 2, s.size * 2);
     }
 
-    // 4. Floating Cosmic Bokeh Dustfield
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.dust.length; i++) {
@@ -154,13 +147,12 @@ export class EffectsEngine {
     const cy = h * 0.47;
     const pal = paletteEngine.getActiveNebulaColors();
 
-    // 1. Half-resolution additive bloom composite
     if (this.bloomCtx) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = state.portraitClarity > 0.55 ? 0.36 : 0.78;
+      ctx.globalAlpha = state.portraitClarity > 0.50 ? 0.28 : 0.68;
       if ('filter' in ctx) {
-        ctx.filter = 'blur(5px)';
+        ctx.filter = 'blur(3px)';
       }
       ctx.drawImage(this.bloomCanvas, 0, 0, w, h);
       if ('filter' in ctx) {
@@ -169,7 +161,6 @@ export class EffectsEngine {
       ctx.restore();
     }
 
-    // 2. Expanding Circular Shockwave Ring (Phase 07)
     if (state.shockwaveRingAlpha > 0.01 && state.shockwaveRadius > 2) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -177,20 +168,19 @@ export class EffectsEngine {
       const acc = pal.accent;
 
       ctx.strokeStyle = `rgba(255, 255, 255, ${(state.shockwaveRingAlpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = `rgba(${acc[0]},${acc[1]},${acc[2]},${(state.shockwaveRingAlpha * 0.45).toFixed(3)})`;
-      ctx.lineWidth = 10;
+      ctx.strokeStyle = `rgba(${acc[0]},${acc[1]},${acc[2]},${(state.shockwaveRingAlpha * 0.40).toFixed(3)})`;
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(1, ringR - 4), 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.max(1, ringR - 3), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 3. Touch Ripple Rings
     if (touchState.ripples.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -198,7 +188,7 @@ export class EffectsEngine {
         const rp = touchState.ripples[i];
         const a = (1 - rp.progress) * 0.55;
         ctx.strokeStyle = `rgba(185, 240, 255, ${a.toFixed(3)})`;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -206,7 +196,6 @@ export class EffectsEngine {
       ctx.restore();
     }
 
-    // 4. Subtle Atmospheric Vignette
     const vig = ctx.createRadialGradient(
       cx,
       cy,
@@ -216,7 +205,7 @@ export class EffectsEngine {
       Math.max(w, h) * 0.78
     );
     vig.addColorStop(0, 'rgba(3, 5, 10, 0)');
-    vig.addColorStop(1, 'rgba(2, 3, 7, 0.62)');
+    vig.addColorStop(1, 'rgba(2, 3, 7, 0.60)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
   }
