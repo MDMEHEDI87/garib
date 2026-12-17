@@ -1,0 +1,6 @@
+{
+  "name": "Cosmic Bloom",
+  "description": "Interactive cosmic particle universe that transforms a spiral galaxy into a luminous portrait and back again with synchronized procedural music.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

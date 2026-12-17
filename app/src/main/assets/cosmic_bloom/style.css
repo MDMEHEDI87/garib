@@ -1,0 +1,208 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 16px);
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+  --safe-right: env(safe-area-inset-right, 16px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #03050a;
+  color: #e8f1ff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  touch-action: none;
+}
+
+#cosmos-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* Initial Entry Gate */
+#entry-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 48%, rgba(16, 26, 52, 0.25) 0%, rgba(3, 5, 10, 0.86) 78%);
+  transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.1s ease;
+}
+
+#entry-overlay.overlay-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+#entry-overlay.overlay-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.entry-content {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.entry-title {
+  font-size: clamp(1.35rem, 5.4vw, 2.05rem);
+  font-weight: 300;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: #f2f7ff;
+  text-shadow: 0 0 24px rgba(120, 225, 255, 0.38);
+}
+
+.entry-subtitle {
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  color: rgba(196, 220, 255, 0.56);
+  margin-bottom: 18px;
+}
+
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.enter-button {
+  min-width: 156px;
+  min-height: 48px;
+  padding: 13px 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(155, 235, 255, 0.42);
+  background: rgba(15, 26, 48, 0.48);
+  color: #f4f9ff;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 0 28px rgba(76, 201, 240, 0.22), inset 0 0 12px rgba(160, 240, 255, 0.08);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.enter-button:active {
+  transform: scale(0.96);
+  border-color: rgba(200, 250, 255, 0.8);
+}
+
+/* Minimal Floating Controls */
+#hud-controls {
+  position: fixed;
+  right: max(14px, var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  background: rgba(8, 13, 25, 0.56);
+  border: 1px solid rgba(175, 215, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+#hud-controls.hud-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+}
+
+#hud-controls.hud-visible {
+  opacity: 0.92;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+#hud-controls.hud-dimmed {
+  opacity: 0.36;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.hud-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(200, 220, 255, 0.42);
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.hud-btn.active {
+  color: #dff4ff;
+}
+
+.hud-btn:active {
+  transform: scale(0.92);
+  background: rgba(180, 225, 255, 0.10);
+}
+
+.volume-wrap {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 4px;
+}
+
+#volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 68px;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+
+#volume-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(185, 225, 255, 0.24);
+}
+
+#volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #dff4ff;
+  box-shadow: 0 0 8px rgba(120, 225, 255, 0.65);
+}
