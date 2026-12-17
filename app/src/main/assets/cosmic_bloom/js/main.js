@@ -61,11 +61,19 @@ class CosmicBloomApp {
     this._exposeLifecycleHooks();
 
     // Load fixed portrait asset directly (for GitHub Pages and Android bundle)
-    try {
-      await this.portraitEngine.loadFromUrl('./assets/girl-photo.jpg');
-      this._applyLoadedPortrait();
-    } catch (_) {
-      // Continues smoothly as a cosmic galaxy until assets/girl-photo.jpg is provided
+    const candidateUrls = [
+      './assets/girl-photo.jpg',
+      './assets/girl-photo.jpeg',
+      './assets/girl-photo.png',
+    ];
+    for (const url of candidateUrls) {
+      try {
+        await this.portraitEngine.loadFromUrl(url);
+        this._applyLoadedPortrait();
+        break;
+      } catch (_) {
+        // Try next candidate extension
+      }
     }
 
     this.lastTime = performance.now();
